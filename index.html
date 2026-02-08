@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Dynamischer Lebenslauf</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="cv-wrapper">
+    <header class="cv-header">
+        <div>
+            <h1 id="cv-name">Dein Name</h1>
+            <p id="cv-title" class="cv-title">Jobtitel</p>
+        </div>
+        <div class="cv-upload">
+            <label for="csvInput" class="button">CSV wählen</label>
+            <input type="file" id="csvInput" accept=".csv" style="display:none">
+            <span class="hint">CSV-Datei auswählen, um den Lebenslauf zu laden</span>
+        </div>
+    </header>
+
+    <main class="cv-main">
+        <aside class="cv-sidebar">
+            <section class="cv-section">
+                <h2>Kontakt</h2>
+                <ul id="cv-contact" class="list"></ul>
+            </section>
+
+            <section class="cv-section">
+                <h2>Skills</h2>
+                <ul id="cv-skills" class="list"></ul>
+            </section>
+        </aside>
+
+        <section class="cv-content">
+            <section class="cv-section">
+                <h2>Profil</h2>
+                <p id="cv-summary">
+                    Kurze Beschreibung zu deiner Person. Diese wird aus der CSV geladen.
+                </p>
+            </section>
+
+            <section class="cv-section">
+                <h2>Berufserfahrung</h2>
+                <div id="cv-experience" class="timeline"></div>
+            </section>
+
+            <section class="cv-section">
+                <h2>Ausbildung</h2>
+                <div id="cv-education" class="timeline"></div>
+            </section>
+        </section>
+    </main>
+</div>
+
+<script>
+    const csvInput = document.getElementById('csvInput');
+
+    csvInput.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const text = e.target.result;
+            const rows = parseCSV(text, ';'); // Semikolon als Trennzeichen
+            const data = structureData(rows);
+            renderCV(data);
+        };
+        reader.readAsText(file, 'UTF-8');
+    });
+
+    // Sehr einfache CSV-Parsing-Funktion (keine Sonderfälle wie ; in Anführungszeichen)
+    function parseCSV(text, delimiter = ';') {
+        const lines = text.split(/\r?\n/).filter(line => line.trim().length > 0);
+        const headers = lines[0].split(delimiter).map(h => h.trim());
+        return lines.slice(1).map(line => {
+            const values = line.split(delimiter).map(v => v.trim());
+            const obj = {};
+            headers.forEach((h, i) => {
+                obj[h] = values[i] ?? '';
+            });
+            return obj;
+        });
+    }
+
+    function structureData(rows) {
+        const data = {
+            personal: [],
+            summary: [],
+            experience: [],
+            education: [],
+            skills: []
+        };
+
+        rows.forEach(row => {
+            const section = (row.section || '').toLowerCase();
+            if (data[section]) {
+                data[section].push(row);
+            }
+        });
+
+        return data;
+    }
+
+    function renderCV(data) {
+        renderPersonal(data.personal);
+        renderSummary(data.summary);
+        renderExperience(data.experience);
+        renderEducation(data.education);
+        renderSkills(data.skills);
+    }
+
+    function renderPersonal(personalRows) {
+        const nameEl = document.getElementById('cv-name');
+        const titleEl = document.getElementById('cv-title');
+        const contactEl = document.getElementById('cv-contact');
+        contactEl.innerHTML = '';
+
+        personalRows.forEach(row => {
+            const field = (row.field1 || '').toLowerCase();
+            const value = row.field2 || '';
+
+            if (!field || !value) return;
+
+            if (field === 'name') {
+                nameEl.textContent = value;
+            } else if (field === 'title') {
+                titleEl.textContent = value;
+            } else {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>${row.field1}:</strong> ${value}`;
+                contactEl.appendChild(li);
+            }
+        });
+    }
+
+    function renderSummary(summaryRows) {
+        const summaryEl = document.getElementById('cv-summary');
+        if (summaryRows.length === 0) return;
+
+        // Nimm einfach die erste Summary-Zeile
+        const row = summaryRows[0];
+        const text = row.field2 || row.field1 || '';
+        if (text) {
+            summaryEl.textContent = text;
+        }
+    }
+
+    function renderExperience(experienceRows) {
+        const container = document.getElementById('cv-experience');
+        container.innerHTML = '';
+
+        experienceRows.forEach(row => {
+            const role = row.field1 || '';
+            const company = row.field2 || '';
+            const from = row.field3 || '';
+            const to = row.field4 || '';
+            const description = row.field5 || '';
+
+            if (!role && !company) return;
+
+            const item = document.createElement('div');
+            item.className = 'timeline-item';
+            item.innerHTML = `
+                <div class="timeline-header">
+                    <div>
+                        <h3>${escapeHTML(role)}</h3>
+                        <p class="meta">${escapeHTML(company)}</p>
+                    </div>
+                    <div class="meta">${escapeHTML(from)} – ${escapeHTML(to || 'heute')}</div>
+                </div>
+                ${description ? `<p class="timeline-body">${escapeHTML(description)}</p>` : ''}
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    function renderEducation(educationRows) {
+        const container = document.getElementById('cv-education');
+        container.innerHTML = '';
+
+        educationRows.forEach(row => {
+            const degree = row.field1 || '';
+            const school = row.field2 || '';
+            const from = row.field3 || '';
+            const to = row.field4 || '';
+
+            if (!degree && !school) return;
+
+            const item = document.createElement('div');
+            item.className = 'timeline-item';
+            item.innerHTML = `
+                <div class="timeline-header">
+                    <div>
+                        <h3>${escapeHTML(degree)}</h3>
+                        <p class="meta">${escapeHTML(school)}</p>
+                    </div>
+                    <div class="meta">${escapeHTML(from)} – ${escapeHTML(to)}</div>
+                </div>
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    function renderSkills(skillRows) {
+        const list = document.getElementById('cv-skills');
+        list.innerHTML = '';
+
+        skillRows.forEach(row => {
+            const category = row.field1 || '';
+            const skills = row.field2 || '';
+
+            if (!category && !skills) return;
+
+            const li = document.createElement('li');
+            li.innerHTML = `<strong>${escapeHTML(category)}:</strong> ${escapeHTML(skills)}`;
+            list.appendChild(li);
+        });
+    }
+
+    function escapeHTML(str) {
+        if (!str) return '';
+        return str
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+</script>
+</body>
+</html>
